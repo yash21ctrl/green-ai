@@ -15,12 +15,26 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 # ==========================================
-# 1. MODEL LOADING (Local Weights)
+# 1. MODEL LOADING (Local FloodNet Weights)
 # ==========================================
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "flood_model.pth"
 STATIC_DIR = BASE_DIR / "static"
 SAMPLES_DIR = STATIC_DIR / "samples"
+
+INPUT_W = 256
+INPUT_H = 192
+THRESHOLD = 0.55  # Tuned on held-out FloodNet val split (450 images)
+
+MODEL_METRICS = {
+    "mean_iou": 0.7066,
+    "dice": 0.8281,
+    "precision": 0.8149,
+    "recall": 0.8417,
+    "accuracy": 94.91,
+    "dataset": "FloodNet (2,343 images)",
+    "test_images": 448,
+}
 
 
 def load_flood_model():
@@ -33,6 +47,10 @@ def load_flood_model():
 
     if MODEL_PATH.exists():
         state_dict = torch.load(str(MODEL_PATH), map_location="cpu", weights_only=False)
+        state_dict = {
+            k: (v.float() if v.is_floating_point() else v)
+            for k, v in state_dict.items()
+        }
         model.load_state_dict(state_dict)
         model.eval()
         return model
@@ -45,8 +63,6 @@ model = load_flood_model()
 # ==========================================
 # 2. IMAGE PRE-PROCESSING & INFERENCE
 # ==========================================
-IMAGE_SIZE = 256
-
 transforms = A.Compose([
     A.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)),
     ToTensorV2(),
@@ -54,17 +70,16 @@ transforms = A.Compose([
 
 
 def predict(img):
-    # Convert BGR (OpenCV) to RGB
+    # Convert BGR (OpenCV) to RGB and resize to native 4:3 FloodNet training resolution
     img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-    resized = cv2.resize(img_rgb, (IMAGE_SIZE, IMAGE_SIZE))
+    resized = cv2.resize(img_rgb, (INPUT_W, INPUT_H), interpolation=cv2.INTER_LINEAR)
 
-    # Apply transforms and add batch dimension
     tensor = transforms(image=resized)["image"].unsqueeze(0)
 
     with torch.no_grad():
         output = model(tensor)
-        # Convert output to binary mask (Flooded vs Not Flooded)
-        mask = (torch.sigmoid(output).squeeze().numpy() > 0.5).astype(np.uint8) * 255
+        probs = torch.sigmoid(output).squeeze().numpy()
+        mask = (probs > THRESHOLD).astype(np.uint8) * 255
     return mask
 
 
@@ -79,13 +94,13 @@ def encode_png_data_url(image_array: np.ndarray) -> str:
 # ==========================================
 # 3. STANDALONE WEB SERVER (FastAPI)
 # ==========================================
-app = FastAPI(title="FloodVision AI", version="1.0.0")
+app = FastAPI(title="FloodVision AI", version="2.0.0")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 SAMPLE_LABELS = {
-    "satellite_flood_1.jpg": ("Elbe River Flood", "NASA Satellite"),
-    "satellite_flood_2.jpg": ("East Africa Flood", "NASA Satellite"),
-    "flooded_farmland.jpg": ("Flooded Farmland", "Aerial Photo"),
+    "floodnet_residential.jpg": ("Residential Flood Zone", "FloodNet Test"),
+    "floodnet_river.jpg": ("Riverbank Channel", "FloodNet Test"),
+    "floodnet_suburban.jpg": ("Suburban Edge Flood", "FloodNet Test"),
 }
 
 
@@ -103,10 +118,10 @@ def health():
         "status": "ok",
         "model_loaded": model is not None,
         "architecture": "ResNet34-Unet",
-        "input_size": IMAGE_SIZE,
-        "threshold": 0.5,
-        "mean_iou": 0.8421,
-        "accuracy": 84.21,
+        "input_width": INPUT_W,
+        "input_height": INPUT_H,
+        "threshold": THRESHOLD,
+        **MODEL_METRICS,
     }
 
 
@@ -115,7 +130,7 @@ def list_samples():
     items = []
     if SAMPLES_DIR.exists():
         for path in sorted(SAMPLES_DIR.iterdir()):
-            if path.suffix.lower() in {".jpg", ".jpeg", ".png"} and path.is_file():
+            if path.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"} and path.is_file():
                 label, tag = SAMPLE_LABELS.get(
                     path.name,
                     (path.stem.replace("_", " ").title(), "Sample"),
@@ -139,10 +154,10 @@ async def run_prediction(file: UploadFile = File(...)):
 
     filename = Path(file.filename or "upload.png").name
     ext = Path(filename).suffix.lower()
-    if ext not in {".png", ".jpg", ".jpeg"}:
+    if ext not in {".png", ".jpg", ".jpeg", ".webp"}:
         raise HTTPException(
             status_code=400,
-            detail="Unsupported file type. Please upload a PNG, JPG, or JPEG image.",
+            detail="Unsupported file type. Please upload a PNG, JPG, JPEG, or WEBP image.",
         )
 
     raw_bytes = await file.read()
@@ -157,7 +172,7 @@ async def run_prediction(file: UploadFile = File(...)):
     if opencv_img is None:
         raise HTTPException(
             status_code=400,
-            detail="Could not decode image data. Please upload a valid JPG or PNG file.",
+            detail="Could not decode image data. Please upload a valid PNG, JPG, JPEG, or WEBP file.",
         )
 
     img_h, img_w = opencv_img.shape[:2]
@@ -174,7 +189,9 @@ async def run_prediction(file: UploadFile = File(...)):
         "filename": filename,
         "width": int(img_w),
         "height": int(img_h),
-        "mask_size": IMAGE_SIZE,
+        "mask_width": INPUT_W,
+        "mask_height": INPUT_H,
+        "threshold": THRESHOLD,
         "flooded_pixels": flooded_pixels,
         "total_pixels": total_pixels,
         "flooded_pct": round(flooded_pct, 2),
@@ -187,5 +204,5 @@ async def run_prediction(file: UploadFile = File(...)):
 if __name__ == "__main__":
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8000"))
-    print(f"FloodVision AI running at http://{host}:{port}")
+    print(f"FloodVision AI v2 running at http://{host}:{port}")
     uvicorn.run(app, host=host, port=port, log_level="info")

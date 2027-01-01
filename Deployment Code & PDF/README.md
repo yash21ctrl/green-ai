@@ -1,38 +1,40 @@
-# FloodVision AI
+# FloodVision AI — Green AI Capstone Project
 
-FloodVision AI is a standalone web application for pixel-level flood segmentation from satellite and aerial imagery. It uses a **ResNet34-Unet** semantic segmentation model (`flood_model.pth`) served through a lightweight FastAPI backend with a custom standalone web frontend.
+**Team Members:** Yashwanth M, Gagan Surya, Shayan Khan  
+**GitHub Repository:** https://github.com/yash21ctrl/green-ai
 
-## Key Features
-- **Semantic Segmentation**: ResNet34 encoder with U-Net decoder generating a `256 × 256` binary flood mask (`Sigmoid > 0.5`).
-- **Standalone Web Interface**: FastAPI + vanilla HTML/CSS/JS frontend with zero Streamlit dependency.
-- **Interactive Inspection**: Switch between **Side-by-Side**, **Split Compare**, and **Cyan Overlay** views with adjustable overlay opacity and PNG export.
-- **Real Sample Imagery**: Built-in public-domain aerial flood samples for one-click verification.
+FloodVision AI is a **ResNet34-Unet** semantic segmentation project for pixel-level flood detection from aerial and satellite imagery, retrained on the real **FloodNet** benchmark dataset (`2,343` labeled images) and deployed as a standalone FastAPI + HTML/CSS/JS web application.
 
-## Tech Stack
-- **Model & Inference**: PyTorch, Segmentation Models PyTorch (SMP), OpenCV, Albumentations, NumPy
-- **Backend**: FastAPI, Uvicorn
-- **Frontend**: HTML5, CSS3, JavaScript (ES6)
-
-## Project Structure
+## Mandatory Submission Folder Structure
 ```text
-├── app.py              # Standalone FastAPI server and PyTorch inference pipeline
-├── flood_model.pth     # Trained ResNet34-Unet weights
-├── requirements.txt    # Python dependencies
-├── README.md           # Project documentation
-└── static/
-    ├── index.html      # Standalone dashboard markup
-    ├── styles.css      # Navy, cyan, and neutral design system
-    ├── app.js          # Upload, inference, comparison slider, overlay, and exports
-    └── samples/        # Sample aerial flood images
+├── PPT/
+│   └── FloodVision_AI_Presentation.pptx
+├── IPYNB File/
+│   └── FloodVision_AI_Pipeline.ipynb
+└── Deployment Code & PDF/
+    ├── app.py                                 # Standalone FastAPI server + PyTorch inference
+    ├── flood_model.pth                        # FloodNet-trained ResNet34-Unet weights (~93.4 MB)
+    ├── requirements.txt                       # Python dependencies
+    ├── README.md                              # Deployment instructions
+    ├── FloodVision_AI_Deployment_Guide.pdf    # Complete deployment documentation
+    └── static/                                # Standalone HTML/CSS/JS UI + FloodNet test samples
 ```
 
-## Setup & Run
-1. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-2. Start the standalone app:
-   ```bash
-   python app.py
-   ```
-3. Open `http://127.0.0.1:8000` in your browser.
+## Quick Start
+```bash
+cd "Deployment Code & PDF"
+pip install -r requirements.txt
+python app.py
+```
+Open `http://127.0.0.1:8000` in your browser.
+
+## Held-Out Test Benchmark (FloodNet, 448 Unseen Images)
+| Metric | Original Model (`th=0.50`) | Upgraded Model (`th=0.55`) | Improvement |
+|---|---:|---:|---:|
+| **IoU** | `0.1210` | **`0.7066`** | **+0.5857 (5.8×)** |
+| **Dice / F1** | `0.2159` | **`0.8281`** | **+0.6122** |
+| **Precision** | `0.2099` | **`0.8149`** | **+0.6050** |
+| **Recall** | `0.2221` | **`0.8417`** | **+0.6196** |
+| **Pixel Accuracy** | `76.51%` | **`94.91%`** | **+18.40 pts** |
+
+*Out-of-distribution note:* False positives dropped sharply on dry urban (`10.8%` → `0.0%`) and dry desert (`4.6%` → `0.3%`) scenes. Muddy inland floodwater and heavy white clouds in unseen satellite domains can still cause errors without SAR radar or broader multi-dataset fine-tuning.

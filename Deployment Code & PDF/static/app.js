@@ -31,6 +31,8 @@
   const statFloodPixels = document.getElementById("statFloodPixels");
   const statResolution = document.getElementById("statResolution");
   const statLatency = document.getElementById("statLatency");
+  const statThreshold = document.getElementById("statThreshold");
+  const maskDimsBadge = document.getElementById("maskDimsBadge");
 
   const sideView = document.getElementById("sideView");
   const splitView = document.getElementById("splitView");
@@ -157,8 +159,8 @@
   async function submitFile(file, sampleKey = null) {
     clearError();
     const ext = (file.name || "").split(".").pop().toLowerCase();
-    if (!["png", "jpg", "jpeg"].includes(ext)) {
-      showError("Unsupported format. Please upload a PNG, JPG, or JPEG image.");
+    if (!["png", "jpg", "jpeg", "webp"].includes(ext)) {
+      showError("Unsupported format. Please upload a PNG, JPG, JPEG, or WEBP image.");
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
@@ -288,6 +290,12 @@
     statFloodPixels.textContent = `${r.flooded_pixels.toLocaleString()} / ${r.total_pixels.toLocaleString()} px`;
     statResolution.textContent = `${r.width} × ${r.height}`;
     statLatency.textContent = `${Math.round(r.inference_ms)} ms`;
+    if (statThreshold && typeof r.threshold === "number") {
+      statThreshold.textContent = r.threshold.toFixed(2);
+    }
+    if (maskDimsBadge && r.mask_width && r.mask_height) {
+      maskDimsBadge.textContent = `${r.mask_width} × ${r.mask_height}`;
+    }
 
     originalImg.src = r.original_data_url;
     maskImg.src = r.mask_data_url;

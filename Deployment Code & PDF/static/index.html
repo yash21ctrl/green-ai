@@ -48,7 +48,7 @@
         </p>
 
         <label class="dropzone" id="dropzone" for="fileInput" tabindex="0" role="button" aria-label="Upload satellite image">
-          <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,image/png,image/jpeg" hidden />
+          <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" hidden />
           <span class="dropzone-icon" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 16V4" />
@@ -57,7 +57,7 @@
             </svg>
           </span>
           <span class="dropzone-title">Drop image or click to upload</span>
-          <span class="dropzone-hint">PNG, JPG, JPEG · max 20 MB</span>
+          <span class="dropzone-hint">PNG, JPG, JPEG, WEBP · max 20 MB</span>
         </label>
 
         <div class="inline-error" id="errorBanner" role="alert" hidden></div>
@@ -85,15 +85,15 @@
           </div>
           <div class="spec-cell">
             <dt>Input Size</dt>
-            <dd>256 × 256</dd>
+            <dd>256 × 192</dd>
           </div>
           <div class="spec-cell">
-            <dt>Mean IoU</dt>
-            <dd>0.8421</dd>
+            <dt>Test IoU</dt>
+            <dd>0.7066</dd>
           </div>
           <div class="spec-cell">
-            <dt>Accuracy</dt>
-            <dd>84.21%</dd>
+            <dt>Test Acc</dt>
+            <dd>94.91%</dd>
           </div>
         </dl>
       </section>
@@ -160,7 +160,7 @@
             <figure class="image-pane">
               <figcaption>
                 <span>Binary Flood Mask</span>
-                <span class="pane-badge cyan">256 × 256</span>
+                <span class="pane-badge cyan" id="maskDimsBadge">256 × 192</span>
               </figcaption>
               <div class="image-frame dark-frame">
                 <img id="maskImg" alt="Predicted binary flood mask" />
@@ -221,7 +221,7 @@
         <div class="stat-card">
           <div class="stat-label">Input Resolution</div>
           <div class="stat-value" id="statResolution">—</div>
-          <div class="stat-sub">Resized to 256 × 256</div>
+          <div class="stat-sub">Resized to 256 × 192</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Inference Time</div>
@@ -230,8 +230,8 @@
         </div>
         <div class="stat-card">
           <div class="stat-label">Threshold</div>
-          <div class="stat-value">0.50</div>
-          <div class="stat-sub">Sigmoid binary cutoff</div>
+          <div class="stat-value" id="statThreshold">0.55</div>
+          <div class="stat-sub">Val-tuned sigmoid cutoff</div>
         </div>
       </div>
     </section>
